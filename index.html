@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tic Tac Toe</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #050508;
+      --surface: #0d0d14;
+      --surface2: #13131e;
+      --text: #e8e8ff;
+      --dim: #555577;
+      --x-color: #ff4d6d;
+      --o-color: #00e5ff;
+      --win-color: #ffe066;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Rajdhani', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridPulse 8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes gridPulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    .container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 40px;
+      background: var(--surface);
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.05);
+      box-shadow:
+        0 0 60px rgba(0,0,0,0.8),
+        0 0 1px rgba(0,229,255,0.2);
+    }
+
+    /* RGB border animation on container */
+    .container::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 22px;
+      background: linear-gradient(var(--angle, 0deg),
+        #ff0080, #ff4d6d, #ff8800, #ffe066,
+        #00ff88, #00e5ff, #0088ff, #7700ff, #ff0080);
+      background-size: 400%;
+      z-index: -1;
+      animation: rgbBorder 4s linear infinite;
+      opacity: 0.8;
+    }
+
+    @property --angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+
+    @keyframes rgbBorder {
+      to { --angle: 360deg; }
+    }
+
+    /* Fallback for browsers without @property */
+    @keyframes rgbBorderFallback {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .title {
+      font-family: 'Orbitron', monospace;
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ff4d6d, #00e5ff, #ffe066, #ff4d6d);
+      background-size: 300%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: titleShimmer 3s linear infinite;
+    }
+
+    @keyframes titleShimmer {
+      to { background-position: -300% center; }
+    }
+
+    /* Status bar */
+    .status {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: var(--text);
+      background: var(--surface2);
+      padding: 10px 28px;
+      border-radius: 50px;
+      border: 1px solid rgba(255,255,255,0.07);
+      min-width: 240px;
+      text-align: center;
+      transition: color 0.3s;
+    }
+
+    .status span {
+      display: inline-block;
+      font-weight: 700;
+    }
+
+    .status .player-x { color: var(--x-color); text-shadow: 0 0 10px var(--x-color); }
+    .status .player-o { color: var(--o-color); text-shadow: 0 0 10px var(--o-color); }
+    .status .winner   { color: var(--win-color); text-shadow: 0 0 12px var(--win-color); }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .score-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface2);
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.05);
+      min-width: 72px;
+    }
+
+    .score-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      color: var(--dim);
+    }
+
+    .score-label.x { color: var(--x-color); }
+    .score-label.o { color: var(--o-color); }
+
+    .score-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .score-divider {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1.1rem;
+      color: var(--dim);
+    }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 4px;
+    }
+
+    .cell {
+      width: 100px;
+      height: 100px;
+      background: var(--surface2);
+      border-radius: 12px;
+      border: 1.5px solid rgba(255,255,255,0.07);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', monospace;
+      font-size: 2.4rem;
+      font-weight: 900;
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .cell:hover:not(.taken) {
+      border-color: rgba(255,255,255,0.18);
+      transform: scale(1.04);
+      background: #1a1a28;
+      box-shadow: 0 0 20px rgba(0,229,255,0.08);
+    }
+
+    .cell:hover:not(.taken)::before {
+      opacity: 1;
+      background: radial-gradient(circle at center, rgba(0,229,255,0.05), transparent 70%);
+    }
+
+    .cell:active:not(.taken) {
+      transform: scale(0.97);
+    }
+
+    .cell.taken { cursor: default; }
+
+    /* X styling */
+    .cell.x-cell {
+      border-color: rgba(255, 77, 109, 0.5);
+      box-shadow:
+        0 0 12px rgba(255,77,109,0.25),
+        inset 0 0 20px rgba(255,77,109,0.05);
+      color: var(--x-color);
+      text-shadow: 0 0 20px var(--x-color), 0 0 40px rgba(255,77,109,0.4);
+      animation: cellPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    /* O styling */
+    .cell.o-cell {
+      border-color: rgba(0, 229, 255, 0.5);
+      box-shadow:
+        0 0 12px rgba(0,229,255,0.25),
+        inset 0 0 20px rgba(0,229,255,0.05);
+      color: var(--o-color);
+      text-shadow: 0 0 20px var(--o-color), 0 0 40px rgba(0,229,255,0.4);
+      animation: cellPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes cellPop {
+      0%   { transform: scale(0.6); opacity: 0; }
+      70%  { transform: scale(1.1); }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+
+    /* Winning cells */
+    .cell.win-cell {
+      border-color: var(--win-color) !important;
+      box-shadow:
+        0 0 20px rgba(255,224,102,0.5),
+        0 0 40px rgba(255,224,102,0.2),
+        inset 0 0 25px rgba(255,224,102,0.08) !important;
+      animation: winPulse 0.8s ease-in-out infinite alternate;
+    }
+
+    .cell.win-cell.x-cell { color: var(--win-color); text-shadow: 0 0 20px var(--win-color); }
+    .cell.win-cell.o-cell { color: var(--win-color); text-shadow: 0 0 20px var(--win-color); }
+
+    @keyframes winPulse {
+      from { box-shadow: 0 0 20px rgba(255,224,102,0.4), inset 0 0 25px rgba(255,224,102,0.07); }
+      to   { box-shadow: 0 0 35px rgba(255,224,102,0.7), 0 0 60px rgba(255,224,102,0.3), inset 0 0 35px rgba(255,224,102,0.12); }
+    }
+
+    /* Restart button */
+    .restart-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text);
+      background: var(--surface2);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      padding: 12px 36px;
+      border-radius: 50px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .restart-btn::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 52px;
+      background: linear-gradient(90deg, #ff4d6d, #00e5ff, #ffe066, #7700ff, #ff4d6d);
+      background-size: 400%;
+      z-index: -1;
+      animation: rgbBorderFallback 3s linear infinite;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .restart-btn:hover::before { opacity: 0.9; }
+
+    .restart-btn:hover {
+      transform: translateY(-2px);
+      border-color: transparent;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+    }
+
+    .restart-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    /* Particle burst on win */
+    .particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .particle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      animation: particleFly 1s ease-out forwards;
+    }
+
+    @keyframes particleFly {
+      0%   { transform: translate(0,0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="container">
+  <div class="title">Tic Tac Toe</div>
+
+  <div class="scoreboard">
+    <div class="score-item">
+      <div class="score-label x">X</div>
+      <div class="score-value" id="score-x">0</div>
+    </div>
+    <div class="score-divider">·</div>
+    <div class="score-item">
+      <div class="score-label" style="color:var(--dim)">DRAW</div>
+      <div class="score-value" id="score-d">0</div>
+    </div>
+    <div class="score-divider">·</div>
+    <div class="score-item">
+      <div class="score-label o">O</div>
+      <div class="score-value" id="score-o">0</div>
+    </div>
+  </div>
+
+  <div class="status" id="status">
+    PLAYER <span class="player-x">X</span> GOES FIRST
+  </div>
+
+  <div class="board" id="board">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <button class="restart-btn" id="restartBtn">⟳ &nbsp; RESTART</button>
+</div>
+
+<script>
+  const cells = document.querySelectorAll('.cell');
+  const statusEl = document.getElementById('status');
+  const restartBtn = document.getElementById('restartBtn');
+  const particlesEl = document.getElementById('particles');
+
+  const scores = { X: 0, O: 0, D: 0 };
+  let board = Array(9).fill(null);
+  let currentPlayer = 'X';
+  let gameOver = false;
+
+  const WINS = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  function setStatus(html) { statusEl.innerHTML = html; }
+
+  function getStatusHtml(player) {
+    const cls = player === 'X' ? 'player-x' : 'player-o';
+    return `PLAYER <span class="${cls}">${player}</span>'S TURN`;
+  }
+
+  function checkWinner() {
+    for (const [a,b,c] of WINS) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return { winner: board[a], line: [a,b,c] };
+      }
+    }
+    if (board.every(Boolean)) return { winner: null, line: null, draw: true };
+    return null;
+  }
+
+  function handleClick(e) {
+    const idx = +e.currentTarget.dataset.index;
+    if (gameOver || board[idx]) return;
+
+    board[idx] = currentPlayer;
+    const cell = cells[idx];
+    cell.textContent = currentPlayer;
+    cell.classList.add('taken', currentPlayer === 'X' ? 'x-cell' : 'o-cell');
+
+    const result = checkWinner();
+    if (result) {
+      gameOver = true;
+      if (result.draw) {
+        scores.D++;
+        document.getElementById('score-d').textContent = scores.D;
+        setStatus(`<span style="color:var(--dim)">IT'S A DRAW!</span>`);
+      } else {
+        scores[result.winner]++;
+        document.getElementById(`score-${result.winner.toLowerCase()}`).textContent = scores[result.winner];
+        result.line.forEach(i => cells[i].classList.add('win-cell'));
+        const cls = result.winner === 'X' ? 'player-x' : 'player-o';
+        setStatus(`<span class="winner">PLAYER <span class="${cls}">${result.winner}</span> WINS!</span>`);
+        spawnParticles(result.winner);
+      }
+      return;
+    }
+
+    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+    setStatus(getStatusHtml(currentPlayer));
+  }
+
+  function spawnParticles(winner) {
+    const colors = winner === 'X'
+      ? ['#ff4d6d','#ff8899','#ff0044','#ff6688']
+      : ['#00e5ff','#66f0ff','#00bbdd','#aaf4ff'];
+
+    for (let i = 0; i < 60; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const angle = Math.random() * 360;
+      const dist = 80 + Math.random() * 220;
+      const tx = Math.cos(angle * Math.PI / 180) * dist;
+      const ty = Math.sin(angle * Math.PI / 180) * dist;
+      p.style.cssText = `
+        left: 50%; top: 50%;
+        background: ${colors[Math.floor(Math.random() * colors.length)]};
+        --tx: ${tx}px; --ty: ${ty}px;
+        animation-delay: ${Math.random() * 0.3}s;
+        animation-duration: ${0.6 + Math.random() * 0.6}s;
+        width: ${4 + Math.random() * 6}px;
+        height: ${4 + Math.random() * 6}px;
+      `;
+      particlesEl.appendChild(p);
+    }
+    setTimeout(() => { particlesEl.innerHTML = ''; }, 1500);
+  }
+
+  function restart() {
+    board = Array(9).fill(null);
+    currentPlayer = 'X';
+    gameOver = false;
+    cells.forEach(c => {
+      c.textContent = '';
+      c.className = 'cell';
+    });
+    setStatus(getStatusHtml('X'));
+  }
+
+  cells.forEach(c => c.addEventListener('click', handleClick));
+  restartBtn.addEventListener('click', restart);
+
+  // Init status
+  setStatus(getStatusHtml('X'));
+</script>
+</body>
+</html>
